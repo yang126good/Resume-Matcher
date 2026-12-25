@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CardDetailModal } from '@/components/tracker/card-detail-modal';
 import { ManualAddApplicationDialog } from '@/components/tracker/manual-add-application-dialog';
 import {
+  addInterviewQuestion,
   createApplication,
   getApplicationDetail,
   updateApplication,
@@ -18,6 +19,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/api/tracker', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/tracker')>()),
   getApplicationDetail: vi.fn(),
+  addInterviewQuestion: vi.fn(),
   createApplication: vi.fn(),
   updateApplication: vi.fn(),
 }));
@@ -44,6 +46,7 @@ const detail: ApplicationDetail = {
   role: 'Engineer',
   applied_at: '2026-03-15T00:00:00Z',
   notes: null,
+  interview_questions: [],
   position: 0,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -128,6 +131,35 @@ describe('ManualAddApplicationDialog feedback', () => {
 });
 
 describe('CardDetailModal', () => {
+  it('keeps a failed question draft and shows the saved question after retry', async () => {
+    const question = 'How would you test this?';
+    vi.mocked(getApplicationDetail).mockResolvedValue({ ...detail, status: 'rejected' });
+    vi.mocked(addInterviewQuestion)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...detail, status: 'rejected', interview_questions: [question] });
+    const onUpdated = vi.fn();
+    render(
+      <CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={onUpdated} />
+    );
+
+    const field = await screen.findByRole('textbox', { name: 'tracker.interviewQuestions.label' });
+    const button = screen.getByRole('button', { name: 'tracker.interviewQuestions.add' });
+    fireEvent.change(field, { target: { value: '  ' } });
+    expect(button).toBeDisabled();
+    fireEvent.change(field, { target: { value: `  ${question}  ` } });
+    fireEvent.click(button);
+
+    expect(await screen.findByText('tracker.interviewQuestions.saveFailed')).toBeInTheDocument();
+    expect(field).toHaveValue(`  ${question}  `);
+    expect(onUpdated).not.toHaveBeenCalled();
+    fireEvent.click(button);
+
+    expect(await screen.findByText(question)).toBeInTheDocument();
+    expect(addInterviewQuestion).toHaveBeenNthCalledWith(2, 'a1', question);
+    expect(field).toHaveValue('');
+    expect(onUpdated).toHaveBeenCalledOnce();
+  });
+
   it('announces loading instead of showing a silent spinner', () => {
     vi.mocked(getApplicationDetail).mockReturnValue(new Promise(() => {}));
     render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);

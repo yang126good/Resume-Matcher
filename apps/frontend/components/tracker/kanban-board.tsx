@@ -35,6 +35,7 @@ import { BulkActionBar } from './bulk-action-bar';
 import { CardDetailModal } from './card-detail-modal';
 import { ManualAddApplicationDialog } from './manual-add-application-dialog';
 import { planMove } from './reorder';
+import { InterviewQuestionsDialog } from './interview-questions-dialog';
 import { ManageColumnsDialog } from './manage-columns-dialog';
 import {
   readHiddenStatuses,
@@ -66,6 +67,7 @@ export function KanbanBoard() {
   // The stage a column's own Add button preselects in the dialog.
   const [addStatus, setAddStatus] = useState<ApplicationStatus>('applied');
   const [manageOpen, setManageOpen] = useState(false);
+  const [questionsOpen, setQuestionsOpen] = useState(false);
   const [hiddenStatuses, setHiddenStatuses] = useState<Set<ApplicationStatus>>(() =>
     readHiddenStatuses()
   );
@@ -214,6 +216,15 @@ export function KanbanBoard() {
             <Gear aria-hidden="true" />
             {t('tracker.manage')}
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading || (Boolean(error) && isEmpty)}
+            onClick={() => setQuestionsOpen(true)}
+          >
+            {t('tracker.interviewQuestions.title')}
+          </Button>
           <Button type="button" size="sm" onClick={() => openAdd('applied')}>
             <Plus aria-hidden="true" />
             {t('tracker.addApplication')}
@@ -329,6 +340,11 @@ export function KanbanBoard() {
         onCreated={load}
       />
 
+      <InterviewQuestionsDialog
+        open={questionsOpen}
+        onOpenChange={setQuestionsOpen}
+        applications={allCards}
+      />
       <ManageColumnsDialog
         open={manageOpen}
         onOpenChange={setManageOpen}

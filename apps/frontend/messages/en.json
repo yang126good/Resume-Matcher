@@ -1525,6 +1525,13 @@
     }
   },
   "tracker": {
+    "interviewQuestions": {
+      "title": "Interview questions",
+      "label": "Interview question",
+      "add": "Add question",
+      "empty": "No interview questions recorded yet.",
+      "saveFailed": "Could not save the question. Please try again."
+    },
     "manage": "Manage",
     "manageDialog": {
       "title": "Manage Columns",

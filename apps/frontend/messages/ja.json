@@ -1525,6 +1525,13 @@
     }
   },
   "tracker": {
+    "interviewQuestions": {
+      "title": "面接の質問",
+      "label": "面接の質問",
+      "add": "質問を追加",
+      "empty": "面接の質問はまだ記録されていません。",
+      "saveFailed": "質問を保存できませんでした。もう一度お試しください。"
+    },
     "manage": "管理",
     "manageDialog": {
       "title": "列の管理",

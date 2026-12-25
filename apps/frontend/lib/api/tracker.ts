@@ -30,6 +30,7 @@ export interface Application {
   role: string | null;
   applied_at: string | null;
   notes: string | null;
+  interview_questions: string[];
   position: number;
   created_at: string;
   updated_at: string;
@@ -100,6 +101,11 @@ export async function updateApplication(
 ): Promise<Application> {
   const res = await apiPatch(`/applications/${id}`, payload);
   return asJson<Application>(res, 'Failed to update application');
+}
+
+export async function addInterviewQuestion(id: string, question: string): Promise<Application> {
+  const res = await apiPost(`/applications/${id}/interview-questions`, { question });
+  return asJson<Application>(res, 'Failed to save interview question');
 }
 
 // Draft a follow-up email from the card's job, resume and applied date (not saved).

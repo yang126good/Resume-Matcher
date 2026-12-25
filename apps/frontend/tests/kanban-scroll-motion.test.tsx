@@ -13,7 +13,21 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/api/tracker', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/tracker')>();
-  const card = { application_id: 'a1', company: 'Acme', role: 'Engineer' } as Application;
+  const card: Application = {
+    application_id: 'a1',
+    job_id: 'j1',
+    resume_id: 'r1',
+    master_resume_id: null,
+    status: 'saved',
+    company: 'Acme',
+    role: 'Engineer',
+    applied_at: null,
+    notes: null,
+    interview_questions: [],
+    position: 0,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
   const columns = Object.fromEntries(
     actual.APPLICATION_STATUS_ORDER.map((status, i) => [status, i === 0 ? [card] : []])
   );

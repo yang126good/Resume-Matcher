@@ -345,3 +345,42 @@ async def test_revision_6_adds_the_queue_outcome_and_keeps_finished_jobs(
     assert item is not None
     assert (item["status"], item["bullet_selection"]) == ("completed", None)
     await db.close()
+
+
+async def test_revision_7_adds_questions_and_keeps_existing_applications(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "v6.db"
+    db = Database(db_path=path)
+    card = await db.create_application(
+        job_id="j1", resume_id="r1", company="Acme", notes="Existing note"
+    )
+    await db.close()
+    engine = make_sync_engine(path)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "ALTER TABLE applications DROP COLUMN interview_questions"
+            )
+            conn.exec_driver_sql("UPDATE schema_version SET version = 6")
+        assert migrate(engine) == SCHEMA_VERSION
+    finally:
+        engine.dispose()
+
+    db = Database(db_path=path)
+    application_id = card["application_id"]
+    saved = await db.get_application(application_id)
+    assert saved is not None
+    assert (saved["company"], saved["notes"], saved["interview_questions"]) == (
+        "Acme",
+        "Existing note",
+        [],
+    )
+    await db.add_interview_question(application_id, "Why this role?")
+    await db.close()
+
+    db = Database(db_path=path)
+    reopened = await db.get_application(application_id)
+    assert reopened is not None
+    assert reopened["interview_questions"] == ["Why this role?"]
+    await db.close()

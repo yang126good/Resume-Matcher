@@ -55,6 +55,7 @@ const card = (overrides: Partial<Application> = {}): Application => ({
   role: 'Engineer',
   applied_at: daysAgo(10),
   notes: null,
+  interview_questions: [],
   position: 0,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -136,6 +137,24 @@ describe('CardDetailModal follow-up', () => {
     vi.mocked(updateApplication).mockReset();
     onUpdated.mockReset();
   });
+
+  it.each(['applied', 'no_response'] as const)(
+    'shows interview questions and follow-up without duplicate keys in %s',
+    async (status) => {
+      const errors = vi.spyOn(console, 'error');
+      try {
+        await openModal(detail({ status }));
+
+        expect(screen.getByLabelText('tracker.interviewQuestions.label')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'tracker.followUp.draft' })).toBeInTheDocument();
+        expect(errors.mock.calls.flat()).not.toContainEqual(
+          expect.stringContaining('Encountered two children with the same key')
+        );
+      } finally {
+        errors.mockRestore();
+      }
+    }
+  );
 
   it('drafts a follow-up email and shows it for editing', async () => {
     vi.mocked(draftFollowUp).mockResolvedValue('Subject: Engineer application\n\nHello,');

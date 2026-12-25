@@ -1525,6 +1525,13 @@
     }
   },
   "tracker": {
+    "interviewQuestions": {
+      "title": "Perguntas de entrevista",
+      "label": "Pergunta de entrevista",
+      "add": "Adicionar pergunta",
+      "empty": "Ainda não há perguntas de entrevista registradas.",
+      "saveFailed": "Não foi possível salvar a pergunta. Tente novamente."
+    },
     "manage": "Gerenciar",
     "manageDialog": {
       "title": "Gerenciar colunas",

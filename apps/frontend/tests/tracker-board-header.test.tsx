@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KanbanBoard } from '@/components/tracker/kanban-board';
+import { writeHiddenStatuses } from '@/lib/utils/tracker-column-visibility';
 import {
   APPLICATION_STATUS_ORDER,
   listApplications,
@@ -31,6 +32,7 @@ function columnsWith(cards: Application[]): ApplicationColumns {
 describe('KanbanBoard header', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it('announces loading with a status region instead of a silent spinner', () => {
@@ -87,7 +89,59 @@ describe('KanbanBoard header', () => {
     expect(add.parentElement).toHaveClass('ms-auto');
   });
 
-  const card = { application_id: 'a1', company: 'Acme', role: 'Engineer' } as Application;
+  const card: Application = {
+    application_id: 'a1',
+    job_id: 'j1',
+    resume_id: 'r1',
+    master_resume_id: null,
+    status: 'saved',
+    company: 'Acme',
+    role: 'Engineer',
+    applied_at: null,
+    notes: null,
+    interview_questions: [],
+    position: 0,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+
+  it('shows questions and their sources, including applications in hidden columns', async () => {
+    writeHiddenStatuses(new Set(['saved']));
+    const columns = columnsWith([{ ...card, interview_questions: ['How do you debug a race?'] }]);
+    columns.rejected = [
+      {
+        ...card,
+        application_id: 'a2',
+        company: null,
+        role: 'Designer',
+        interview_questions: ['How do you run a design review?'],
+      },
+    ];
+    vi.mocked(listApplications).mockResolvedValue({ columns });
+    render(<KanbanBoard />);
+    await screen.findByText('Designer');
+    expect(screen.queryByText('Acme')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.interviewQuestions.title' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'tracker.interviewQuestions.title' });
+    const [first, second] = within(dialog).getAllByRole('listitem');
+    expect(first).toHaveTextContent('Acme · Engineer');
+    expect(first).toHaveTextContent('How do you debug a race?');
+    expect(second).toHaveTextContent('tracker.card.companyUnknown · Designer');
+    expect(second).toHaveTextContent('How do you run a design review?');
+  });
+
+  it('shows an empty message when no questions have been recorded', async () => {
+    vi.mocked(listApplications).mockResolvedValue({ columns: columnsWith([]) });
+    render(<KanbanBoard />);
+    await screen.findByText('tracker.empty.title');
+
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.interviewQuestions.title' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'tracker.interviewQuestions.title' });
+    expect(within(dialog).getByText('tracker.interviewQuestions.empty')).toBeInTheDocument();
+  });
 
   it('shows no stage rail or scroll buttons when every stage fits', async () => {
     vi.mocked(listApplications).mockResolvedValue({ columns: columnsWith([card]) });

@@ -1,9 +1,9 @@
 """Pydantic schemas for the Kanban application tracker."""
 
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
 
@@ -35,6 +35,7 @@ class ApplicationResponse(BaseModel):
     role: str | None = None
     applied_at: str | None = None
     notes: str | None = None
+    interview_questions: list[str] = Field(default_factory=list)
     position: int
     created_at: str
     updated_at: str
@@ -90,6 +91,12 @@ class ApplicationUpdate(BaseModel):
         if value is None:
             raise ValueError("Status cannot be null")
         return value
+
+
+class InterviewQuestionCreate(BaseModel):
+    """One question to append to the application named in the URL."""
+
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class BulkStatusUpdate(BaseModel):

@@ -1525,6 +1525,13 @@
     }
   },
   "tracker": {
+    "interviewQuestions": {
+      "title": "面试题",
+      "label": "面试题内容",
+      "add": "添加题目",
+      "empty": "还没有记录面试题。",
+      "saveFailed": "题目保存失败，请重试。"
+    },
     "manage": "管理",
     "manageDialog": {
       "title": "管理看板列",
