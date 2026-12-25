@@ -98,6 +98,7 @@ describe('KanbanBoard header', () => {
     company: 'Acme',
     role: 'Engineer',
     applied_at: null,
+    interview_at: null,
     notes: null,
     interview_questions: [],
     position: 0,

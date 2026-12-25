@@ -3,6 +3,7 @@
 import asyncio
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.database import Database
@@ -209,6 +210,77 @@ class TestInterviewQuestions:
         assert blank.status_code == 422
         assert missing.status_code == 404
         assert detail["interview_questions"] == []
+
+
+class TestInterviewTime:
+    async def test_save_read_update_and_clear(self, isolated_db: Database) -> None:
+        card = await _seed_card(isolated_db, status="interview", notes="Keep this")
+        path = f"/api/v1/applications/{card['application_id']}"
+        async with _client() as client:
+            saved = await client.patch(
+                path, json={"interview_at": "2027-01-05T00:15:00+08:00"}
+            )
+            detail = await client.get(path)
+            board = await client.get("/api/v1/applications")
+            moved = await client.patch(path, json={"status": "accepted", "position": 0})
+            stale = await client.patch(path, json={"interview_at": None})
+            bulk = await client.patch(
+                "/api/v1/applications/bulk",
+                json={
+                    "application_ids": [card["application_id"]],
+                    "status": "interview",
+                },
+            )
+            notes = await client.patch(path, json={"notes": "Updated notes"})
+            updated = await client.patch(
+                path, json={"interview_at": "2027-01-06T10:30:00Z"}
+            )
+            cleared = await client.patch(path, json={"interview_at": None})
+            cleared_detail = await client.get(path)
+
+        expected = "2027-01-04T16:15:00+00:00"
+        assert saved.status_code == 200
+        assert saved.json()["interview_at"] == expected
+        assert saved.json()["applied_at"] == card["applied_at"]
+        assert saved.json()["notes"] == "Keep this"
+        assert saved.json()["position"] == card["position"]
+        assert detail.json()["interview_at"] == expected
+        assert board.json()["columns"]["interview"][0]["interview_at"] == expected
+        assert moved.json()["interview_at"] == expected
+        assert stale.status_code == 409
+        assert bulk.status_code == 200
+        assert notes.json()["interview_at"] == expected
+        assert updated.json()["interview_at"] == "2027-01-06T10:30:00+00:00"
+        assert cleared.status_code == 200
+        assert cleared_detail.json()["interview_at"] is None
+
+    @pytest.mark.parametrize(
+        "value",
+        ["2027-02-30T10:30:00Z", "2027-01-05T10:30", "2027-01-05", 1799145000],
+    )
+    async def test_rejects_invalid_timestamps(
+        self, isolated_db: Database, value: str | int
+    ) -> None:
+        card = await _seed_card(isolated_db, status="interview")
+        path = f"/api/v1/applications/{card['application_id']}"
+        async with _client() as client:
+            response = await client.patch(path, json={"interview_at": value})
+        assert response.status_code == 422
+
+    async def test_stale_save_cannot_move_a_card_back_to_interview(
+        self, isolated_db: Database
+    ) -> None:
+        card = await _seed_card(isolated_db, status="applied")
+        path = f"/api/v1/applications/{card['application_id']}"
+        async with _client() as client:
+            response = await client.patch(
+                path,
+                json={"status": "interview", "interview_at": "2027-01-05T10:30:00Z"},
+            )
+            detail = await client.get(path)
+        assert response.status_code == 409
+        assert detail.json()["status"] == "applied"
+        assert detail.json()["interview_at"] is None
 
 
 class TestBulkAndDelete:

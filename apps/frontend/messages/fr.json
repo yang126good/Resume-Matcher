@@ -1580,6 +1580,14 @@
       "loadFailed": "Impossible de charger cette candidature.",
       "editResume": "Modifier le CV"
     },
+    "interviewTime": {
+      "label": "Date et heure de l’entretien",
+      "save": "Enregistrer la date et l’heure",
+      "clear": "Effacer la date et l’heure",
+      "invalid": "Saisissez une date et une heure locales valides.",
+      "failed": "Impossible d’enregistrer la date et l’heure de l’entretien. Réessayez.",
+      "statusChanged": "Le statut de la candidature a changé. Rouvrez la carte pour voir son statut actuel."
+    },
     "followUp": {
       "due": "À relancer",
       "title": "Relance",

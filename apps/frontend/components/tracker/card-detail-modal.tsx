@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SpinnerGap } from '@/components/ui/icons/spinner-gap';
 import { PencilSimple } from '@/components/ui/icons/pencil-simple';
@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
@@ -22,6 +23,7 @@ import { InterviewQuestionsField } from './interview-questions-field';
 import { FollowUpPanel } from '@/components/tracker/follow-up-panel';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
+import { ApiError } from '@/lib/api/client';
 import { getApplicationDetail, updateApplication, type ApplicationDetail } from '@/lib/api/tracker';
 
 interface CardDetailModalProps {
@@ -29,6 +31,104 @@ interface CardDetailModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdated: () => void;
+}
+
+function toLocalDateTime(timestamp: string): string {
+  // A datetime-local field expects the device's clock time without an offset.
+  const date = new Date(timestamp);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function InterviewTimeField({
+  application,
+  onUpdated,
+}: {
+  application: ApplicationDetail;
+  onUpdated: () => void;
+}) {
+  const { t } = useTranslations();
+  const inputId = useId();
+  const [saved, setSaved] = useState(() =>
+    application.interview_at ? toLocalDateTime(application.interview_at) : ''
+  );
+  const [draft, setDraft] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<'invalid' | 'failed' | 'statusChanged' | null>(null);
+
+  const save = async (value: string | null) => {
+    setError(null);
+    const date = value === null ? null : new Date(value);
+    // A local time skipped during a clock change can otherwise be silently shifted.
+    if (date && (Number.isNaN(date.getTime()) || toLocalDateTime(date.toISOString()) !== value)) {
+      setError('invalid');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const updated = await updateApplication(application.application_id, {
+        interview_at: date?.toISOString() ?? null,
+      });
+      const next = updated.interview_at ? toLocalDateTime(updated.interview_at) : '';
+      setSaved(next);
+      setDraft(next);
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 409 ? 'statusChanged' : 'failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      className="space-y-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (draft && draft !== saved && !saving) void save(draft);
+      }}
+    >
+      <Label htmlFor={inputId}>{t('tracker.interviewTime.label')}</Label>
+      <Input
+        id={inputId}
+        type="datetime-local"
+        value={draft}
+        disabled={saving}
+        aria-invalid={error === 'invalid' || undefined}
+        aria-describedby={error === 'invalid' ? `${inputId}-error` : undefined}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setError(null);
+        }}
+      />
+      {error && (
+        <Alert id={`${inputId}-error`} tone="error">
+          {t(`tracker.interviewTime.${error}`)}
+        </Alert>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {saved && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() => void save(null)}
+          >
+            {t('tracker.interviewTime.clear')}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          size="sm"
+          variant="outline"
+          disabled={saving || !draft || draft === saved}
+        >
+          {t(saving ? 'common.saving' : 'tracker.interviewTime.save')}
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 export function CardDetailModal({
@@ -119,6 +219,14 @@ export function CardDetailModal({
                   </span>
                 )}
               </div>
+
+              {detail.status === 'interview' && (
+                <InterviewTimeField
+                  key={detail.application_id}
+                  application={detail}
+                  onUpdated={onUpdated}
+                />
+              )}
 
               <div className="space-y-1">
                 <Label>{t('tracker.modal.jobDescription')}</Label>

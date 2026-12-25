@@ -92,6 +92,25 @@ describe('ApplicationCard', () => {
     }
   });
 
+  it('displays the saved local date and time only in the interview column', () => {
+    const date = new Date(2027, 0, 5, 0, 15);
+    const interview = {
+      ...application,
+      status: 'interview' as const,
+      interview_at: date.toISOString(),
+    };
+    const expected = new Intl.DateTimeFormat('en', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(date);
+    const { unmount } = renderCard({ selected: false, application: interview });
+    expect(screen.getByText(expected)).toHaveAttribute('datetime', interview.interview_at);
+    unmount();
+
+    renderCard({ selected: false, application: { ...interview, status: 'accepted' } });
+    expect(screen.queryByText(expected)).not.toBeInTheDocument();
+  });
+
   it('lets the role run to two lines instead of cutting it at one', () => {
     renderCard({ selected: false });
     expect(screen.getByText('Engineer')).toHaveClass('line-clamp-2');

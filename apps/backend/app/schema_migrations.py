@@ -15,7 +15,9 @@ rows earlier releases left behind when they deleted a tailored resume. Revision 
 adds ``resumes.photo``. Revision 4 adds ``resumes.processing_error``. Revision 5
 adds the queue's length options: ``queue_items.max_bullets_per_entry``,
 ``page_fit`` and ``max_pages``. Revision 6 adds ``queue_items.bullet_selection``, what a
-finished job did with those options. Revision 7 adds ``applications.interview_questions``.
+finished job did with those options. Revision 7 adds ``applications.interview_at``.
+Revision 8 adds applications.interview_questions and covers development
+databases that used revision 7 for interview questions instead of interview time.
 
 Adding a revision:
 - add the next number to ``MIGRATIONS`` and raise ``SCHEMA_VERSION`` to it;
@@ -51,7 +53,7 @@ from app.models import Application, Base, Improvement, QueueItem, Resume
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 # Advisory-lock namespace for startup ("RM" + 1, beside the writer lock's "RM").
 PG_INIT_LOCK_NAMESPACE = 0x524D + 1
@@ -198,8 +200,14 @@ def _add_queue_outcome(conn: Connection, schema: str | None) -> None:
     _add_missing_column(conn, _table(QueueItem).c.bullet_selection, schema)
 
 
+def _add_application_interview_time(conn: Connection, schema: str | None) -> None:
+    """Revision 7: the optional interview time on an application."""
+    _add_missing_column(conn, _table(Application).c.interview_at, schema)
+
+
 def _add_application_interview_questions(conn: Connection, schema: str | None) -> None:
-    """Revision 7: the optional list of questions recorded for an application."""
+    """Revision 8: add questions and fill in interview time if missing."""
+    _add_application_interview_time(conn, schema)
     _add_missing_column(conn, _table(Application).c.interview_questions, schema)
 
 
@@ -210,7 +218,8 @@ MIGRATIONS: dict[int, Callable[[Connection, str | None], None]] = {
     4: _add_resume_processing_error,
     5: _add_queue_length_options,
     6: _add_queue_outcome,
-    7: _add_application_interview_questions,
+    7: _add_application_interview_time,
+    8: _add_application_interview_questions,
 }
 
 
