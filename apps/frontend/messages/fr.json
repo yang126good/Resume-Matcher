@@ -1525,6 +1525,13 @@
     }
   },
   "tracker": {
+    "interviewQuestions": {
+      "title": "Questions d’entretien",
+      "label": "Question d’entretien",
+      "add": "Ajouter une question",
+      "empty": "Aucune question d’entretien enregistrée pour le moment.",
+      "saveFailed": "Impossible d’enregistrer la question. Réessayez."
+    },
     "manage": "Gérer",
     "manageDialog": {
       "title": "Gérer les colonnes",

@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { StatusIndicator } from '@/components/ui/status-indicator';
+import { InterviewQuestionsField } from './interview-questions-field';
 import { FollowUpPanel } from '@/components/tracker/follow-up-panel';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
@@ -265,9 +266,24 @@ export function CardDetailModal({
                 </div>
               </div>
 
+              <InterviewQuestionsField
+                key={`questions-${detail.application_id}`}
+                applicationId={detail.application_id}
+                questions={detail.interview_questions}
+                onSaved={(questions) => {
+                  const savedId = detail.application_id;
+                  setDetail((current) =>
+                    current?.application_id === savedId
+                      ? { ...current, interview_questions: questions }
+                      : current
+                  );
+                  onUpdated();
+                }}
+              />
+
               {(detail.status === 'applied' || detail.status === 'no_response') && (
                 <FollowUpPanel
-                  key={detail.application_id}
+                  key={`follow-up-${detail.application_id}`}
                   application={detail}
                   onMoved={() => {
                     // The modal may show another card by the time the move finishes.

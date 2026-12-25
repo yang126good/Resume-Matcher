@@ -1,5 +1,6 @@
 """Integration tests for the Kanban application-tracker API (real isolated DB)."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -152,6 +153,65 @@ class TestUpdateAndMove:
         assert resp.status_code == 404
 
 
+class TestInterviewQuestions:
+    async def test_appends_questions_and_preserves_sources_after_moving(
+        self, isolated_db: Database
+    ) -> None:
+        card = await _seed_card(
+            isolated_db, company="Acme", role="Engineer", status="rejected"
+        )
+        other = await _seed_card(isolated_db, job_id="other", company="Other")
+        path = f"/api/v1/applications/{card['application_id']}"
+        async with _client() as client:
+            first = await client.post(
+                f"{path}/interview-questions",
+                json={"question": "  How do you test it?  "},
+            )
+            assert first.status_code == 200
+            assert first.json()["interview_questions"] == ["How do you test it?"]
+            remaining = ["How do you deploy it?", "How do you debug it?"]
+            results = await asyncio.gather(
+                *(
+                    client.post(
+                        f"{path}/interview-questions", json={"question": question}
+                    )
+                    for question in remaining
+                )
+            )
+            assert all(result.status_code == 200 for result in results)
+            moved = await client.patch(path, json={"status": "accepted"})
+            assert moved.status_code == 200
+            detail = (await client.get(path)).json()
+            board = (await client.get("/api/v1/applications")).json()["columns"]
+
+        assert detail["interview_questions"][0] == "How do you test it?"
+        assert sorted(detail["interview_questions"][1:]) == sorted(remaining)
+        accepted = board["accepted"][0]
+        assert (accepted["company"], accepted["role"]) == ("Acme", "Engineer")
+        assert accepted["interview_questions"] == detail["interview_questions"]
+        assert board["applied"][0]["application_id"] == other["application_id"]
+        assert board["applied"][0]["interview_questions"] == []
+
+    async def test_rejects_blank_question_and_missing_application(
+        self, isolated_db: Database
+    ) -> None:
+        card = await _seed_card(isolated_db)
+        path = f"/api/v1/applications/{card['application_id']}"
+        async with _client() as client:
+            blank = await client.post(
+                f"{path}/interview-questions", json={"question": " \n "}
+            )
+            missing = await client.post(
+                "/api/v1/applications/missing/interview-questions",
+                json={"question": "Why?"},
+            )
+            detail = (await client.get(path)).json()
+
+        assert blank.status_code == 422
+        assert missing.status_code == 404
+        assert detail["interview_questions"] == []
+
+
 class TestInterviewTime:
     async def test_save_read_update_and_clear(self, isolated_db: Database) -> None:
         card = await _seed_card(isolated_db, status="interview", notes="Keep this")
@@ -245,7 +305,12 @@ class TestBulkAndDelete:
     async def test_delete_single(self, isolated_db):
         card = await _seed_card(isolated_db)
         async with _client() as client:
-            resp = await client.delete(f"/api/v1/applications/{card['application_id']}")
+            path = f"/api/v1/applications/{card['application_id']}"
+            saved = await client.post(
+                f"{path}/interview-questions", json={"question": "Why?"}
+            )
+            assert saved.status_code == 200
+            resp = await client.delete(path)
         assert resp.status_code == 200
         async with _client() as client:
             board = (await client.get("/api/v1/applications")).json()["columns"]
@@ -255,6 +320,9 @@ class TestBulkAndDelete:
         a = await _seed_card(isolated_db, job_id="j1", resume_id="r1")
         b = await _seed_card(isolated_db, job_id="j2", resume_id="r2")
         async with _client() as client:
+            path = f"/api/v1/applications/{a['application_id']}/interview-questions"
+            saved = await client.post(path, json={"question": "Why?"})
+            assert saved.status_code == 200
             resp = await client.post(
                 "/api/v1/applications/bulk-delete",
                 json={"application_ids": [a["application_id"], b["application_id"]]},

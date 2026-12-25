@@ -22,6 +22,7 @@ from app.schemas import (
     GenerateContentResponse,
     ManualApplicationCreate,
 )
+from app.schemas.applications import InterviewQuestionCreate
 from app.services.cover_letter import generate_follow_up_email
 from app.services.improver import extract_job_keywords
 
@@ -181,6 +182,30 @@ async def update_application(
         raise HTTPException(
             status_code=500, detail="Failed to update application. Please try again."
         )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return ApplicationResponse(**updated)
+
+
+@router.post(
+    "/{application_id}/interview-questions", response_model=ApplicationResponse
+)
+async def add_interview_question(
+    application_id: str, request: InterviewQuestionCreate
+) -> ApplicationResponse:
+    """Append a manually recorded question to an application."""
+    try:
+        updated = await db.add_interview_question(application_id, request.question)
+    except DatabaseBusyError:
+        raise
+    except Exception:
+        logger.exception(
+            "Failed to save interview question for application %s", application_id
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to save interview question. Please try again.",
+        ) from None
     if updated is None:
         raise HTTPException(status_code=404, detail="Application not found")
     return ApplicationResponse(**updated)

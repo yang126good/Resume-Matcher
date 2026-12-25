@@ -1525,6 +1525,13 @@
     }
   },
   "tracker": {
+    "interviewQuestions": {
+      "title": "면접 질문",
+      "label": "면접 질문",
+      "add": "질문 추가",
+      "empty": "아직 기록된 면접 질문이 없습니다.",
+      "saveFailed": "질문을 저장하지 못했습니다. 다시 시도해 주세요."
+    },
     "manage": "관리",
     "manageDialog": {
       "title": "열 관리",

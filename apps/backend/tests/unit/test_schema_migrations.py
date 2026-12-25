@@ -372,3 +372,50 @@ async def test_revision_7_adds_interview_time_and_keeps_applications(
         assert version_of(path) == SCHEMA_VERSION
     finally:
         await db.close()
+
+
+@pytest.mark.parametrize("existing_field", ["interview_at", "interview_questions"])
+async def test_revision_8_upgrades_either_version_7_and_preserves_interview_data(
+    tmp_path: Path, existing_field: str
+) -> None:
+    path = tmp_path / "v7.db"
+    db = Database(db_path=path)
+    card = await db.create_application(
+        job_id="j1",
+        resume_id="r1",
+        company="Acme",
+        status="interview",
+        notes="Keep this",
+    )
+    application_id = card["application_id"]
+    interview_at = "2027-01-04T23:45:00+00:00"
+    question = "Why this role?"
+    if existing_field == "interview_at":
+        await db.update_application(application_id, {"interview_at": interview_at})
+        drop_column = "ALTER TABLE applications DROP COLUMN interview_questions"
+        expected_time, expected_questions = interview_at, []
+    else:
+        await db.add_interview_question(application_id, question)
+        drop_column = "ALTER TABLE applications DROP COLUMN interview_at"
+        expected_time, expected_questions = None, [question]
+    await db.close()
+
+    engine = make_sync_engine(path)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(drop_column)
+            conn.exec_driver_sql("UPDATE schema_version SET version = 7")
+    finally:
+        engine.dispose()
+
+    db = Database(db_path=path)
+    try:
+        saved = await db.get_application(application_id)
+        assert saved is not None
+        assert saved["company"] == "Acme"
+        assert saved["notes"] == "Keep this"
+        assert saved["interview_at"] == expected_time
+        assert saved["interview_questions"] == expected_questions
+        assert version_of(path) == SCHEMA_VERSION
+    finally:
+        await db.close()
