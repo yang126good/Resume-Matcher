@@ -1573,6 +1573,14 @@
       "loadFailed": "Não foi possível carregar esta candidatura.",
       "editResume": "Editar currículo"
     },
+    "interviewTime": {
+      "label": "Data e hora da entrevista",
+      "save": "Salvar data e hora",
+      "clear": "Limpar data e hora",
+      "invalid": "Informe uma data e hora locais válidas.",
+      "failed": "Não foi possível salvar a data e hora da entrevista. Tente novamente.",
+      "statusChanged": "O status da candidatura mudou. Abra o cartão novamente para ver o status atual."
+    },
     "followUp": {
       "due": "Fazer follow-up",
       "title": "Follow-up",
