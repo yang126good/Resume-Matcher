@@ -1,9 +1,10 @@
 """Pydantic schemas for the Kanban application tracker."""
 
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
 
@@ -34,6 +35,7 @@ class ApplicationResponse(BaseModel):
     company: str | None = None
     role: str | None = None
     applied_at: str | None = None
+    interview_at: str | None = None
     notes: str | None = None
     position: int
     created_at: str
@@ -82,6 +84,25 @@ class ApplicationUpdate(BaseModel):
     company: str | None = None
     role: str | None = None
     applied_at: str | None = None
+    interview_at: AwareDatetime | None = None
+
+    @field_validator("interview_at", mode="before")
+    @classmethod
+    def require_iso_interview_time(cls, value: Any) -> Any:
+        """Accept calendar timestamps, excluding numeric epoch values."""
+        if value is not None and (not isinstance(value, str) or "T" not in value):
+            raise ValueError("Interview time must be an ISO 8601 date and time")
+        return value
+
+    @field_validator("interview_at")
+    @classmethod
+    def normalize_interview_time(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        try:
+            return value.astimezone(timezone.utc)
+        except OverflowError as error:
+            raise ValueError("Interview time is outside the supported range") from error
 
     @field_validator("status")
     @classmethod

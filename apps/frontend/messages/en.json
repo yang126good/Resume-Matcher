@@ -1573,6 +1573,14 @@
       "loadFailed": "Could not load this application.",
       "editResume": "Edit resume"
     },
+    "interviewTime": {
+      "label": "Interview time",
+      "save": "Save interview time",
+      "clear": "Clear interview time",
+      "invalid": "Enter a valid local date and time.",
+      "failed": "Could not save the interview time. Try again.",
+      "statusChanged": "The application status changed. Reopen the card to see its current status."
+    },
     "followUp": {
       "due": "Follow up",
       "title": "Follow-up",

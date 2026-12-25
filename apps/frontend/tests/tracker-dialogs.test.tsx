@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CardDetailModal } from '@/components/tracker/card-detail-modal';
 import { ManualAddApplicationDialog } from '@/components/tracker/manual-add-application-dialog';
+import { ApiError } from '@/lib/api/client';
 import {
   createApplication,
   getApplicationDetail,
@@ -43,6 +44,7 @@ const detail: ApplicationDetail = {
   company: 'ACME',
   role: 'Engineer',
   applied_at: '2026-03-15T00:00:00Z',
+  interview_at: null,
   notes: null,
   position: 0,
   created_at: '2026-01-01T00:00:00Z',
@@ -155,5 +157,59 @@ describe('CardDetailModal', () => {
     );
     expect(screen.getByText(expected)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('tracker.modal.resumeUnavailable');
+  });
+
+  it('saves the local interview time in UTC and lets the user clear it', async () => {
+    const interviewAt = new Date(2027, 0, 5, 0, 15).toISOString();
+    vi.mocked(getApplicationDetail).mockResolvedValue(detail);
+    vi.mocked(updateApplication)
+      .mockResolvedValueOnce({ ...detail, interview_at: interviewAt })
+      .mockResolvedValueOnce(detail);
+    const onUpdated = vi.fn();
+    render(
+      <CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={onUpdated} />
+    );
+
+    const field = await screen.findByLabelText('tracker.interviewTime.label');
+    fireEvent.change(field, { target: { value: '2027-01-05T00:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.interviewTime.save' }));
+    expect(updateApplication).toHaveBeenLastCalledWith('a1', { interview_at: interviewAt });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'tracker.interviewTime.clear' }));
+    expect(updateApplication).toHaveBeenLastCalledWith('a1', { interview_at: null });
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(onUpdated).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a failed draft and explains a stale status on retry', async () => {
+    vi.mocked(getApplicationDetail).mockResolvedValue({
+      ...detail,
+      interview_at: new Date(2027, 0, 4, 23, 45).toISOString(),
+    });
+    vi.mocked(updateApplication)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new ApiError('status changed', 409));
+    const onUpdated = vi.fn();
+    render(
+      <CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={onUpdated} />
+    );
+
+    const field = await screen.findByLabelText('tracker.interviewTime.label');
+    expect(field).toHaveValue('2027-01-04T23:45');
+    fireEvent.change(field, { target: { value: '2027-01-05T00:15' } });
+    const save = screen.getByRole('button', { name: 'tracker.interviewTime.save' });
+    fireEvent.click(save);
+    expect(await screen.findByText('tracker.interviewTime.failed')).toBeInTheDocument();
+    fireEvent.click(save);
+    expect(await screen.findByText('tracker.interviewTime.statusChanged')).toBeInTheDocument();
+    expect(field).toHaveValue('2027-01-05T00:15');
+    expect(onUpdated).not.toHaveBeenCalled();
+  });
+
+  it('hides the time editor after the application leaves interview', async () => {
+    vi.mocked(getApplicationDetail).mockResolvedValue({ ...detail, status: 'accepted' });
+    render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);
+    expect(await screen.findByText('tracker.columns.accepted')).toBeInTheDocument();
+    expect(screen.queryByLabelText('tracker.interviewTime.label')).not.toBeInTheDocument();
   });
 });

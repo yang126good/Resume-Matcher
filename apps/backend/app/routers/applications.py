@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from app.ai_budget import AIOperationDeadlineExceeded, AIOperationRoute
 from app.ai_limits import MAX_JOB_CHARACTERS, PromptSizeError, require_source_size
 from app.config_cache import get_content_language
-from app.database import DatabaseBusyError, db
+from app.database import ApplicationInterviewStatusError, DatabaseBusyError, db
 from app.schemas import (
     APPLICATION_STATUS_ORDER,
     ApplicationActionResponse,
@@ -160,13 +160,20 @@ async def bulk_update_applications(
 async def update_application(
     application_id: str, request: ApplicationUpdate
 ) -> ApplicationResponse:
-    """Update a card (status/position/notes/company/role/applied_at)."""
+    """Update the supplied fields of a card."""
     updates = request.model_dump(exclude_unset=True)
     # Normalize the enum to its stable string value for the data layer.
     if "status" in updates and request.status is not None:
         updates["status"] = request.status.value
+    if request.interview_at is not None:
+        updates["interview_at"] = request.interview_at.isoformat()
     try:
         updated = await db.update_application(application_id, updates)
+    except ApplicationInterviewStatusError as error:
+        raise HTTPException(
+            status_code=409,
+            detail="Reopen the application to check its current status.",
+        ) from error
     except DatabaseBusyError:
         raise
     except Exception as e:

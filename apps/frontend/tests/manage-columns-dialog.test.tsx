@@ -171,6 +171,7 @@ describe('KanbanBoard column visibility', () => {
     company: 'ACME',
     role: 'Engineer',
     applied_at: null,
+    interview_at: null,
     notes: null,
     position: 0,
     created_at: '2026-01-01T00:00:00Z',

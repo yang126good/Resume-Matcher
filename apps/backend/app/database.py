@@ -83,6 +83,10 @@ class MasterResumeLimitError(Exception):
     """Raised when creating a master would exceed MAX_MASTER_RESUMES."""
 
 
+class ApplicationInterviewStatusError(ValueError):
+    """An interview time can only be changed while a card is in interview."""
+
+
 # lock_not_available (lock_timeout), serialization_failure, deadlock_detected.
 _PG_BUSY_SQLSTATES = frozenset({"55P03", "40001", "40P01"})
 _PG_WRITE_LOCK = text("SELECT pg_advisory_xact_lock(:ns, hashtext(current_schema()))")
@@ -321,6 +325,7 @@ class Database:
             "company": row.company,
             "role": row.role,
             "applied_at": row.applied_at,
+            "interview_at": row.interview_at,
             "notes": row.notes,
             "position": row.position,
             "created_at": row.created_at,
@@ -1439,7 +1444,12 @@ class Database:
             new_status = updates.get("status", old_status)
             target_position = updates.get("position", None)
 
-            for key in ("company", "role", "applied_at", "notes"):
+            if "interview_at" in updates and (
+                old_status != "interview" or new_status != "interview"
+            ):
+                raise ApplicationInterviewStatusError
+
+            for key in ("company", "role", "applied_at", "interview_at", "notes"):
                 if key in updates:
                     setattr(row, key, updates[key])
 

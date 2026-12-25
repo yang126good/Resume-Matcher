@@ -1573,6 +1573,14 @@
       "loadFailed": "No se pudo cargar esta candidatura.",
       "editResume": "Editar currículum"
     },
+    "interviewTime": {
+      "label": "Fecha y hora de la entrevista",
+      "save": "Guardar fecha y hora",
+      "clear": "Borrar fecha y hora",
+      "invalid": "Introduce una fecha y hora locales válidas.",
+      "failed": "No se pudo guardar la fecha y hora de la entrevista. Inténtalo de nuevo.",
+      "statusChanged": "El estado de la candidatura cambió. Vuelve a abrir la tarjeta para ver su estado actual."
+    },
     "followUp": {
       "due": "Hacer seguimiento",
       "title": "Seguimiento",

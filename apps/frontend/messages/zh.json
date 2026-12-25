@@ -1573,6 +1573,14 @@
       "loadFailed": "无法加载此申请。",
       "editResume": "编辑简历"
     },
+    "interviewTime": {
+      "label": "面试时间",
+      "save": "保存面试时间",
+      "clear": "清除面试时间",
+      "invalid": "请输入有效的本地日期和时间。",
+      "failed": "无法保存面试时间，请重试。",
+      "statusChanged": "申请状态已变更，请重新打开卡片查看当前状态。"
+    },
     "followUp": {
       "due": "待跟进",
       "title": "跟进",

@@ -94,6 +94,17 @@ export function ApplicationCard({
                   {appliedAgo(application.applied_at, now, locale, t)}
                 </p>
               )}
+              {application.status === 'interview' && application.interview_at && (
+                <p className="mt-1 font-mono text-xs text-ink-soft tabular-nums">
+                  {t('tracker.interviewTime.label')}{' '}
+                  <time dateTime={application.interview_at}>
+                    {formatDate(application.interview_at, locale, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </time>
+                </p>
+              )}
               {isFollowUpDue(application, now) && (
                 <StatusIndicator tone="warning" live={false} className="mt-1 flex">
                   {t('tracker.followUp.due')}

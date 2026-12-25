@@ -345,3 +345,30 @@ async def test_revision_6_adds_the_queue_outcome_and_keeps_finished_jobs(
     assert item is not None
     assert (item["status"], item["bullet_selection"]) == ("completed", None)
     await db.close()
+
+
+async def test_revision_7_adds_interview_time_and_keeps_applications(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "v6.db"
+    db = Database(db_path=path)
+    card = await db.create_application(job_id="j1", resume_id="r1", status="interview")
+    await db.close()
+
+    engine = make_sync_engine(path)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE applications DROP COLUMN interview_at")
+            conn.exec_driver_sql("UPDATE schema_version SET version = 6")
+    finally:
+        engine.dispose()
+
+    db = Database(db_path=path)
+    try:
+        assert await db.get_application(card["application_id"]) == {
+            **card,
+            "interview_at": None,
+        }
+        assert version_of(path) == SCHEMA_VERSION
+    finally:
+        await db.close()
